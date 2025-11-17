@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>GENSYN Jump Arena</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font 'Inter' -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* Custom background aur font */
+        body {
+            background-color: #F3E3D3;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden; /* Scrolling rokne ke liye */
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Canvas ko container fill karne ke liye */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Menu overlay ka style */
+        #menu-screen {
+            background-color: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+        }
+
+        /* Menu ko hide/show karne ka animation */
+        .menu-hidden {
+            opacity: 0;
+            transform: scale(1.1);
+            pointer-events: none;
+        }
+
+        /* Touch controls ke button ka style */
+        .touch-button {
+            background-color: rgba(0, 0, 0, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%; /* Gol buttons */
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none; /* Tap par text selection rokne ke liye */
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent; /* Tap par blue flash hatane ke liye */
+        }
+
+        /* SVG icon ka color */
+        .touch-button svg {
+            stroke: white;
+            width: 30px;
+            height: 30px;
+        }
+    </style>
+    
+    <!-- === YAHAN APNI PNG FILE KA PATH DAALEIN === -->
+    <!-- Apni PNG file ka naam "my_character.png" ki jagah daalein -->
+    <img id="player-sprite" src="gensyn.png" style="display:none;" alt="Player Character">
+    <!-- ============================================= -->
+
+</head>
+<body class="w-full h-full m-0 p-0">
+
+    <!-- Main Game Container -->
+    <div id="game-container" class="relative w-full h-full">
+        
+        <!-- Game Over / Start Menu Screen -->
+        <div id="menu-screen" class_="menu-hidden" class="absolute inset-0 z-10 flex flex-col items-center justify-center p-8 transition-all duration-300 ease-out">
+            <h1 class="text-5xl md:text-7xl font-black text-white text-center" style="text-shadow: 0 4px 10px rgba(0,0,0,0.3);">GENSYN</h1>
+            <h2 class="text-3xl md:text-5xl font-bold text-white mb-4 text-center" style="text-shadow: 0 4px 10px rgba(0,0,0,0.3);">Jump Arena</h2>
+            
+            <div class="my-8 p-6 bg-white/80 rounded-xl shadow-2xl text-center">
+                <h3 id="score-label" class="text-xl font-bold text-gray-700">SCORE</h3>
+                <p id="final-score" class="text-6xl font-black text-blue-600 mb-4">0</p>
+                <h4 class="text-sm font-bold text-gray-500 tracking-wider">HIGH SCORE</h4>
+                <p id="high-score" class="text-2xl font-bold text-gray-800">0</p>
+            </div>
+
+            <button id="start-button" class="px-10 py-4 text-2xl font-bold text-white bg-blue-600 rounded-xl shadow-lg transform transition-all duration-150 ease-in-out hover:bg-blue-700 hover:shadow-xl active:bg-blue-800 active:scale-95">
+                START
+            </button>
+        </div>
+
+        <!-- Live Score Display (game ke dauraan) -->
+        <div id="live-score-display" class="absolute top-4 left-1/2 -translate-x-1/2 z-5 p-4 bg-white/50 rounded-lg shadow-md text-2xl font-bold text-gray-800 opacity-0 transition-opacity duration-300">
+            Score: <span id="live-score">0</span>
+        </div>
+
+        <!-- Game Canvas -->
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Touch Controls (Sirf Mobile par) -->
+        <div id="touch-controls" class="absolute bottom-0 left-0 right-0 p-6 z-5 flex justify-between items-center md:hidden">
+            <!-- Left/Right Controls -->
+            <div class="flex gap-4">
+                <button id="touch-left" class="touch-button active:bg-white/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                    </svg>
+                </button>
+                <button id="touch-right" class="touch-button active:bg-white/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Jump Control -->
+            <button id="touch-jump" class="touch-button active:bg-white/30" style="width: 80px; height: 80px;">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                </svg>
+            </button>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // --- DOM ELEMENTS ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const menuScreen = document.getElementById('menu-screen');
+        const startButton = document.getElementById('start-button');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const highScoreDisplay = document.getElementById('high-score');
+        const scoreLabel = document.getElementById('score-label');
+        const liveScoreDisplay = document.getElementById('live-score-display');
+        const liveScore = document.getElementById('live-score');
+        
+        // Player sprite image ko load karna
+        const playerSprite = document.getElementById('player-sprite');
+
+        // Touch controls
+        const touchLeft = document.getElementById('touch-left');
+        const touchRight = document.getElementById('touch-right');
+        const touchJump = document.getElementById('touch-jump');
+
+        // --- GAME STATE ---
+        let isGameOver = true;
+        let score = 0;
+        let highScore = localStorage.getItem('gensynHighScore') || 0;
+        let lastTime = 0;
+        let platformTimer = 0;
+        let platforms = [];
+        let player = {};
+        let keys = { left: false, right: false, up: false };
+
+        // --- GAME CONSTANTS (DYNAMIC) ---
+        // Inhe resizeCanvas() set karega game ko responsive banane ke liye
+        let GRAVITY, JUMP_FORCE, MOVE_SPEED, FRICTION;
+        let PLAYER_WIDTH, PLAYER_HEIGHT;
+        let PLATFORM_WIDTH, PLATFORM_HEIGHT, PLATFORM_SPEED, PLATFORM_SPAWN_RATE;
+
+        // --- PLAYER OBJECT ---
+        function resetPlayer() {
+            player = {
+                x: canvas.width / 2 - PLAYER_WIDTH / 2,
+                y: canvas.height - PLAYER_HEIGHT - 100,
+                width: PLAYER_WIDTH,
+                height: PLAYER_HEIGHT,
+                vx: 0,
+                vy: 0,
+                onPlatform: false,
+                isJumping: false,
+                // Squash/stretch animations ke liye
+                squash: 0, // -1 (squash) se 1 (stretch)
+                squashTarget: 0,
+                breath: 0,
+            };
+        }
+
+        // --- PLATFORM ARRAY ---
+        function resetPlatforms() {
+            platforms = [];
+            // Ek starting platform banana
+            platforms.push({
+                x: canvas.width / 2 - PLATFORM_WIDTH / 2,
+                y: canvas.height - 60,
+                width: PLATFORM_WIDTH,
+                height: PLATFORM_HEIGHT,
+                type: 'start'
+            });
+            // Kuch shuruaati platforms generate karna
+            for (let i = 1; i < 10; i++) {
+                addPlatform(canvas.height - (i * (canvas.height / 8)));
+            }
+            platformTimer = PLATFORM_SPAWN_RATE;
+        }
+
+        function addPlatform(yPos) {
+            platforms.push({
+                x: Math.random() * (canvas.width - PLATFORM_WIDTH),
+                y: yPos || canvas.height,
+                width: PLATFORM_WIDTH,
+                height: PLATFORM_HEIGHT
+            });
+        }
+
+        // --- GAME FLOW ---
+        function startGame() {
+            // Double start rokne ke liye
+            if (!isGameOver) return; 
+
+            // Pehle check karein ki image load hui ya nahi
+            if (playerSprite.complete && playerSprite.naturalHeight !== 0) {
+                isGameOver = false;
+                score = 0;
+                resetPlayer();
+                resetPlatforms();
+
+                // Menu ko animate karke hatana
+                menuScreen.classList.add('menu-hidden');
+                liveScoreDisplay.style.opacity = '1';
+                
+                lastTime = performance.now();
+                requestAnimationFrame(gameLoop);
+            } else {
+                // Agar sprite load nahi hua, toh load hone ka intezar karna
+                playerSprite.onload = () => {
+                    // Ab game start karna
+                    resizeCanvas(); // Dimensions ko image ke hisab se set karna
+                    startGame(); // Function ko dobara call karna
+                };
+                console.log("Player sprite load ho raha hai...");
+            }
+        }
+
+        function gameOver() {
+            isGameOver = true;
+
+            // High score update karna
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('gensynHighScore', highScore);
+            }
+
+            // Menu dikhana
+            finalScoreDisplay.textContent = score;
+            highScoreDisplay.textContent = highScore;
+            startButton.textContent = 'RESTART';
+            scoreLabel.textContent = 'YOUR SCORE';
+            menuScreen.classList.remove('menu-hidden');
+            liveScoreDisplay.style.opacity = '0';
+        }
+
+        // --- RESIZE & RESPONSIVENESS ---
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            // Screen size ke hisab se dynamic game constants ko update karna
+            const baseHeight = 800; // Hamara reference design height
+            const scale = canvas.height / baseHeight;
+
+            GRAVITY = 0.6 * scale;
+            JUMP_FORCE = -15 * scale;
+            MOVE_SPEED = 7 * scale;
+            FRICTION = 0.85; 
+            
+            // Player dimensions ko image aspect ratio ke hisab se set karna
+            if (playerSprite.complete && playerSprite.naturalHeight !== 0) {
+                const aspectRatio = playerSprite.naturalWidth / playerSprite.naturalHeight;
+                PLAYER_HEIGHT = 90 * scale; // Base height ko maintain karna
+                PLAYER_WIDTH = PLAYER_HEIGHT * aspectRatio; // Aspect ratio ke hisab se width adjust karna
+            } else {
+                // Fallback agar image load nahi hui hai
+                PLAYER_WIDTH = 40 * scale;
+                PLAYER_HEIGHT = 50 * scale;
+            }
+            
+            PLATFORM_WIDTH = 120 * scale;
+            PLATFORM_HEIGHT = 20 * scale;
+            PLATFORM_SPEED = 2.5 * scale;
+            PLATFORM_SPAWN_RATE = 1.5 * 1000; // 1.5 seconds
+
+            // Agar game chal raha hai, toh use end karna behtar hai
+            if (!isGameOver) {
+                gameOver();
+            }
+            // Naye high score ke liye menu update karna
+            highScoreDisplay.textContent = highScore;
+        }
+
+        // --- INPUT HANDLING ---
+        function onKeyDown(e) {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+            if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') {
+                keys.up = true;
+                e.preventDefault(); // Spacebar se page scroll na ho
+            }
+        }
+
+        function onKeyUp(e) {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+            if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') keys.up = false;
+        }
+
+        // Touch event listeners
+        function addTouchListener(element, key) {
+            element.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                keys[key] = true;
+                if (key === 'up') triggerJump(); // Dabate hi jump
+            }, { passive: false });
+
+            element.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                keys[key] = false;
+            }, { passive: false });
+        }
+        
+        addTouchListener(touchLeft, 'left');
+        addTouchListener(touchRight, 'right');
+        addTouchListener(touchJump, 'up');
+
+
+        // --- PLAYER ACTIONS ---
+        function triggerJump() {
+            if (player.onPlatform && !player.isJumping) {
+                player.vy = JUMP_FORCE;
+                player.isJumping = true;
+                player.onPlatform = false;
+                player.squashTarget = 0.6; // Stretch
+            }
+        }
+
+        // --- UPDATE LOGIC ---
+        function updatePlayer(deltaTime) {
+            // 1. Controls handle karna
+            if (keys.left) player.vx = -MOVE_SPEED;
+            if (keys.right) player.vx = MOVE_SPEED;
+            if (keys.up) triggerJump();
+
+            // 2. Physics apply karna
+            player.vx *= FRICTION;
+            player.vy += GRAVITY;
+            
+            // 3. Position update karna
+            player.x += player.vx;
+            player.y += player.vy;
+
+            // 4. Screen wrap (deewar se takkar)
+            if (player.x > canvas.width) {
+                player.x = -player.width;
+            } else if (player.x + player.width < 0) {
+                player.x = canvas.width;
+            }
+
+            // 5. Game over check
+            if (player.y > canvas.height) {
+                gameOver();
+            }
+
+            // 6. Platform check reset
+            player.onPlatform = false;
+
+            // 7. Animation state update
+            player.squash += (player.squashTarget - player.squash) * 0.2;
+            if (player.onPlatform) {
+                player.squashTarget = 0; // Normal state
+            }
+        }
+
+        function updatePlatforms(deltaTime) {
+            const dt = deltaTime / (1000 / 60); // Time ko normalize karna
+            
+            platforms.forEach(p => {
+                p.y -= PLATFORM_SPEED * dt;
+            });
+
+            // Off-screen platforms ko hatana
+            platforms = platforms.filter(p => p.y > -PLATFORM_HEIGHT);
+
+            // Naye platforms add karna
+            platformTimer -= deltaTime;
+            if (platformTimer <= 0) {
+                addPlatform();
+                platformTimer = PLATFORM_SPAWN_RATE / (1 + score * 0.0001); // Dheere dheere tez
+            }
+        }
+
+        function checkCollisions() {
+            platforms.forEach(p => {
+                // Collision tabhi check karna jab player neeche gir raha ho (vy > 0)
+                if (
+                    player.vy > 0 &&
+                    player.x < p.x + p.width &&
+                    player.x + player.width > p.x &&
+                    player.y + player.height > p.y &&
+                    player.y + player.height < p.y + PLATFORM_HEIGHT + player.vy
+                ) {
+                    // Platform par land karna
+                    player.y = p.y - player.height;
+                    player.vy = 0;
+                    player.isJumping = false;
+                    
+                    if (!player.onPlatform) {
+                        // Just land hua hai
+                        player.squashTarget = -0.4; // Squash
+                    }
+                    player.onPlatform = true;
+                }
+            });
+        }
+
+        // --- DRAWING LOGIC ---
+        
+        // === YEH FUNCTION UPDATE HO GAYA HAI ===
+        function drawPlayer() {
+            // Player ke dimensions par squash/stretch apply karna
+            const playerRenderWidth = player.width * (1 + player.squash);
+            const playerRenderHeight = player.height * (1 - player.squash);
+            const playerRenderX = player.x + (player.width - playerRenderWidth) / 2; // Width ko center se squash karna
+            const playerRenderY = player.y + (player.height - playerRenderHeight); // Neeche se squash karna
+
+            // Image tabhi draw karna jab woh poori tarah load ho chuki ho
+            if (playerSprite.complete && playerSprite.naturalHeight !== 0) {
+                ctx.drawImage(playerSprite, playerRenderX, playerRenderY, playerRenderWidth, playerRenderHeight);
+            }
+        }
+        // ======================================
+
+        function drawPlatforms() {
+            ctx.fillStyle = '#333'; // Platform ka color
+            platforms.forEach(p => {
+                ctx.beginPath();
+                ctx.roundRect(p.x, p.y, p.width, p.height, 8);
+                ctx.fill();
+            });
+        }
+
+        // --- MAIN GAME LOOP ---
+        function gameLoop(timestamp) {
+            if (isGameOver) return;
+
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+
+            // Canvas clear karna
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Update
+            updatePlayer(deltaTime);
+            updatePlatforms(deltaTime);
+            checkCollisions();
+
+            // Draw
+            drawPlatforms();
+            drawPlayer();
+
+            // Score update karna (time ke hisab se)
+            score += Math.round(deltaTime / 50);
+            liveScore.textContent = score;
+
+            // Agla frame request karna
+            requestAnimationFrame(gameLoop);
+        }
+
+
+        // --- INITIALIZATION ---
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onKeyUp);
+        startButton.addEventListener('click', startGame);
+        window.addEventListener('resize', resizeCanvas);
+        
+        // Initial setup
+        resizeCanvas(); // Shuruaati size set karna
+
+        // Event listener add karna taaki game sprite load hone ke baad hi shuru ho
+        playerSprite.onload = () => {
+            console.log("Player sprite load ho gaya hai!");
+            resizeCanvas(); // Loaded image ke hisab se player dimensions ko recalculate karna
+            gameOver(); // Ab start menu dikhana
+        };
+        
+        // Agar sprite pehle se loaded hai (cache se), toh manually trigger karna
+        if (playerSprite.complete && playerSprite.naturalHeight !== 0) {
+            playerSprite.onload();
+        } else if (playerSprite.src) {
+             console.log("Player sprite load ho raha hai...");
+        } else {
+            console.log("Player sprite ka path nahi mila. Default 'my_character.png' try ho raha hai.");
+            // Isse "my_character.png" load karne ka try hoga
+        }
+
+    </script>
+</body>
+</html>
